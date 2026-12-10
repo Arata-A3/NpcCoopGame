@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><title>sim</title></head>
+<body>
+<pre id="r">running</pre>
+<script src="../js/data.js"></script>
+<script src="../js/rules.js"></script>
+<script src="../js/ally.js"></script>
+<script src="bot.js"></script>
+<script>
+function board(st) {
+    let s = '';
+    for (let y = 0; y < G.H; y++) {
+        for (let x = 0; x < G.W; x++) {
+            const u = G.unitAt(st, x, y), t = G.tile(st, x, y);
+            s += u ? (u.side === 'm' ? 'm' : u.side) : G.isBase(st, x, y) ? 'B' : G.isCastle(st, x, y) ? 'C' : t.t === 'mountain' ? '#' : t.t === 'forest' ? 'f' : '.';
+        }
+        s += '|';
+    }
+    return s;
+}
+const DBG = [];
+const results = [];
+const errors = [];
+const allLines = new Map();
+const styles = [
+    { name: 'aggro-keep', aggro: true, keep: true, yes: true, pings: true },
+    { name: 'turtle-keep', aggro: false, keep: true, yes: true, pings: false },
+    { name: 'aggro-break', aggro: true, keep: false, yes: false, pings: true },
+];
+for (const style of styles) {
+    for (let g = 0; g < 40; g++) {
+        try {
+            const st = G.newGame(1000 + g * 7, g % 2 ? { games: 2, lastTrust: 70, lastResult: 'win' } : null);
+            let guard = 0;
+            while (!st.over && guard++ < 30) {
+                botTurn(st, style);
+                G.runTurn(st);
+                if (g === 0 && [4, 8, 12, 16, 20].includes(st.turn)) DBG.push(style.name + ' t' + st.turn + ' ' + board(st) + ' base' + st.base.hp + ' ' + JSON.stringify(st.res));
+            }
+            for (const e of st.log) if (e.who === 'ally') allLines.set(e.text, (allLines.get(e.text) || 0) + 1);
+            results.push({ style: style.name, over: st.over, turn: st.turn, trust: st.ally.trust, base: st.base.hp,
+                pc: st.castles.p.hp, ac: st.castles.a.hp, units: G.alive(st).length, lines: st.log.filter((e) => e.who === 'ally').length,
+                flags: Object.keys(st.ally.flags).join(','), promises: st.ally.promises.map((p) => p.type + ':' + p.status).join(' ') });
+        } catch (e) { errors.push(style.name + ' ' + g + ': ' + e.stack); }
+    }
+}
+const summary = {};
+for (const r of results) {
+    const s = summary[r.style] = summary[r.style] || { n: 0, win: 0, lose: 0, timeup: 0, turns: 0, trust: 0, lines: 0 };
+    s.n++; s[r.over]++; s.turns += r.turn; s.trust += r.trust; s.lines += r.lines;
+}
+for (const s of Object.values(summary)) { s.turns = +(s.turns / s.n).toFixed(1); s.trust = +(s.trust / s.n).toFixed(1); s.lines = +(s.lines / s.n).toFixed(1); }
+document.getElementById('r').textContent = JSON.stringify({ dbg: DBG, errors: errors.slice(0, 5), summary, sample: results.filter((_, i) => i % 13 === 0),
+    topLines: [...allLines.entries()].sort((a, b) => b[1] - a[1]).slice(0, 40) }, null, 1);
+</script>
+</body>
+</html>
