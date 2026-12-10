@@ -27,8 +27,8 @@
     G.placeName = function (st, x, y, who = 'a') {
         if (G.isBase(st, x, y)) return '魔物の巣';
         const c = G.isCastle(st, x, y);
-        const mine = who === 'a' ? '私の城' : '自分の城';
-        const yours = who === 'a' ? '君の城' : G.ALLY_NAME + 'の城';
+        const mine = who === 'a' ? 'わたくしのお城' : '自分の城';
+        const yours = who === 'a' ? 'あなたのお城' : G.ALLY_NAME + 'の城';
         if (c) return c === 'a' ? mine : yours;
         const t = G.tile(st, x, y);
         const ns = y <= 3 ? '北' : y >= 7 ? '南' : '';
