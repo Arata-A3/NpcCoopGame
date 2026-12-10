@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>相棒と魔物の巣</title>
+<meta name="description" content="相棒の騎士エルクと相談しながら、魔物の巣を落とす協力ターン制の戦略ゲーム。">
+<meta property="og:title" content="相棒と魔物の巣">
+<meta property="og:description" content="相棒の騎士エルクと相談しながら、魔物の巣を落とす協力ターン制の戦略ゲーム。">
+<meta property="og:type" content="website">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<script>
+// 選んだ明るさを描画の前に当てる
+(function () {
+    var t = 'auto';
+    try { var d = JSON.parse(localStorage.getItem('npccoopgame') || '{}'); if (d.settings && d.settings.theme) t = d.settings.theme; } catch (e) {}
+    if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = t;
+})();
+</script>
+<link rel="stylesheet" href="css/style.css?v=0.1">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <h1>相棒と魔物の巣</h1>
+    <div id="hud">
+      <span class="chip" id="hudTurn"></span>
+      <span class="chip" id="hudFood"></span>
+      <span class="chip" id="hudGold"></span>
+      <span class="chip" id="hudWave"></span>
+    </div>
+    <button type="button" class="iconbtn" id="btnMenu" aria-label="メニュー"><span data-icon="menu"></span></button>
+  </header>
+
+  <main id="main">
+    <section id="boardWrap">
+      <div id="board">
+        <div id="cells"></div>
+        <svg id="arrows" viewBox="0 0 90 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div id="marks"></div>
+        <div id="units"></div>
+        <div id="fx"></div>
+      </div>
+      <div id="tip"></div>
+    </section>
+
+    <section id="side">
+      <div id="allyCard">
+        <div id="portrait"></div>
+        <div class="allyText">
+          <div class="allyName"><span id="allyName"></span><span class="mood" id="mood"></span></div>
+          <div class="moodBar"><div id="moodFill"></div></div>
+          <div id="intent"></div>
+        </div>
+      </div>
+      <div id="chat" aria-live="polite"></div>
+      <div id="controls">
+        <div id="buildRow"></div>
+        <div class="btnRow">
+          <button type="button" class="btn" id="btnPing"><span data-icon="flag"></span>合図</button>
+          <button type="button" class="btn" id="btnTrade"><span data-icon="swap"></span>やりとり</button>
+          <button type="button" class="btn primary" id="btnEnd"><span data-icon="check"></span>行動を決定</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer id="foot"><button type="button" class="ver" id="ver">v0.1</button></footer>
+</div>
+
+<div id="pop" hidden></div>
+
+<dialog id="dlgStart" class="dlg">
+  <h2>相棒と魔物の巣</h2>
+  <p>騎士のエルクと二人で、北にある魔物の巣を落とそう。20 ターンのうちに巣の体力を 0 にすれば勝ち。どちらかの城が落ちたら負け。</p>
+  <p id="startRecord"></p>
+  <div class="dlgBtns">
+    <button type="button" class="btn" id="btnHowFromStart">遊び方</button>
+    <button type="button" class="btn primary" id="btnStart">はじめる</button>
+  </div>
+</dialog>
+
+<dialog id="dlgEnd" class="dlg">
+  <h2 id="endTitle"></h2>
+  <p id="endComment" class="say"></p>
+  <ul id="endStats"></ul>
+  <div class="dlgBtns">
+    <button type="button" class="btn" id="btnEndClose">盤面を見る</button>
+    <button type="button" class="btn primary" id="btnAgain">もう一度</button>
+  </div>
+</dialog>
+
+<dialog id="dlgMenu" class="dlg">
+  <h2>メニュー</h2>
+  <div class="field">
+    <span>画面の明るさ</span>
+    <div class="seg" id="themeSeg">
+      <button type="button" data-theme="light">ライト</button>
+      <button type="button" data-theme="dark">ダーク</button>
+      <button type="button" data-theme="auto">端末に合わせる</button>
+    </div>
+  </div>
+  <div class="dlgBtns col">
+    <button type="button" class="btn" id="btnHow">遊び方</button>
+    <button type="button" class="btn" id="btnRestart">最初からやり直す</button>
+    <button type="button" class="btn primary" id="btnMenuClose">閉じる</button>
+  </div>
+</dialog>
+
+<dialog id="dlgHow" class="dlg">
+  <h2>遊び方</h2>
+  <ul class="how">
+    <li>自分の兵を押して、光ったマスを押すと行き先が決まる。同じ兵をもう一度押すと、その場に残る。</li>
+    <li>行き先と作る兵を決めたら「行動を決定」。エルクと魔物も同時に動く。</li>
+    <li>動いたあと、届く敵がいれば自動で攻撃する。剣士と騎兵は隣、弓兵は 2 マス先まで届く。</li>
+    <li>村は食料、鉱山は金を毎ターン増やす。兵を乗せると自分のものになる。</li>
+    <li>自分に見えるのは兵と城のまわりだけ。エルクには別のものが見えていて、教えてくれる。</li>
+    <li>マスを長押しするか「合図」で、エルクに頼みごとができる。提案には返事をしよう。約束を守るほど、エルクは君を信じる。</li>
+    <li>魔物は数ターンごとに巣から群れで出てくる。群れの合間が攻めどき。</li>
+  </ul>
+  <div class="dlgBtns"><button type="button" class="btn primary" id="btnHowClose">閉じる</button></div>
+</dialog>
+
+<div id="toast" hidden></div>
+
+<script src="js/data.js?v=0.1"></script>
+<script src="js/rules.js?v=0.1"></script>
+<script src="js/ally.js?v=0.1"></script>
+<script src="version-history.js?v=0.1"></script>
+<script src="js/ui.js?v=0.1"></script>
+</body>
+</html>
