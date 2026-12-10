@@ -20,7 +20,7 @@
     document.documentElement.dataset.theme = t;
 })();
 </script>
-<link rel="stylesheet" href="css/style.css?v=0.4">
+<link rel="stylesheet" href="css/style.css?v=0.5">
 </head>
 <body>
 <div id="app">
@@ -67,7 +67,7 @@
       </div>
     </section>
   </main>
-  <footer id="foot"><button type="button" class="ver" id="ver">v0.4</button></footer>
+  <footer id="foot"><button type="button" class="ver" id="ver">v0.5</button></footer>
 </div>
 
 <div id="pop" hidden></div>
@@ -125,10 +125,13 @@
 
 <div id="toast" hidden></div>
 
-<script src="js/data.js?v=0.4"></script>
-<script src="js/rules.js?v=0.4"></script>
-<script src="js/ally.js?v=0.4"></script>
-<script src="version-history.js?v=0.4"></script>
-<script src="js/ui.js?v=0.4"></script>
+<script src="js/data.js?v=0.5"></script>
+<script src="js/rules.js?v=0.5"></script>
+<script src="js/ally.js?v=0.5"></script>
+<script src="version-history.js?v=0.5"></script>
+<script src="js/ui.js?v=0.5"></script>
+<script>
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
+</script>
 </body>
 </html>

@@ -31,9 +31,12 @@ NPCとプレイしているのに人とやっている感があるゲームを�
 - `js/ally.js` 相棒の頭脳
 - `js/ui.js` 画面と操作、保存（localStorage のキー `npccoopgame`）
 - `version.json` 版と変更の記録
+- `sw.js` 電波がなくても遊べるように、ゲームのファイルを保存する（保存の名前は `npccoopgame-` で始める）
+- `manifest.webmanifest`、`icon-192.png`、`icon-512.png`、`apple-touch-icon.png` ホーム画面に追加したときの名前とアイコン
 
 ## テスト
 
+- `node tests/sw-check.js` サービスワーカーがファイルを保存し、電波なしで開き直しても遊べるかを確かめる
 - `node tests/sim-node.js 30` 自動のプレイヤーで何試合も回し、勝ち負けや信頼の平均を出す
 - `tests/ui-smoke.html` 画面を最後まで自動で遊び、例外・絵文字・括弧がないかを確かめる。
   `chrome --headless --allow-file-access-from-files --virtual-time-budget=120000 --dump-dom tests/ui-smoke.html`
