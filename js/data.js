@@ -2,7 +2,7 @@
 // ゲームの定数・マップ・兵の性能・相棒のセリフ
 window.G = window.G || {};
 (function (G) {
-    G.APP_VERSION = '0.3';
+    G.APP_VERSION = '0.4';
     G.SAVE_KEY = 'npccoopgame';
     G.W = 9;
     G.H = 10;
