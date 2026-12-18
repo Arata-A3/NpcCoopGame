@@ -4,40 +4,54 @@
 <pre id="r">running</pre>
 <iframe id="f" src="../index.html" style="width:1200px;height:800px"></iframe>
 <script>
-// 画面を開いて、兵を動かしながら最後まで進め、例外と画面の文を確かめる
-// 実行: chrome --headless --allow-file-access-from-files --virtual-time-budget=60000 --dump-dom tests/ui-smoke.html
-const out = { errors: [], turns: 0, over: null, emoji: [], paren: [] };
+// 画面を開いて、ボタンを押しながら最後まで進め、例外と画面の文を確かめる
+// 実行: chrome --headless --allow-file-access-from-files --virtual-time-budget=120000 --dump-dom tests/ui-smoke.html
+const out = { errors: [], turns: 0, over: null, declared: 0, answered: 0, emoji: [], paren: [] };
 const f = document.getElementById('f');
 f.addEventListener('load', async () => {
     const w = f.contentWindow;
     w.addEventListener('error', (e) => out.errors.push(String(e.message)));
+    w.addEventListener('unhandledrejection', (e) => out.errors.push(String(e.reason)));
     try {
         w.localStorage.removeItem('npccoopgame');
-        const G = w.G;
+        const G = w.G, doc = w.document;
         G.UI.newGame();
-        w.document.getElementById('dlgStart').close();
+        doc.getElementById('dlgStart').close();
+        const texts = new Set();
         let guard = 0;
-        while (!G.UI.st.over && guard++ < 30) {
-            const st = G.UI.st;
-            for (const u of G.alive(st).filter((x) => x.side === 'p')) {
-                G.UI.tapCell(u.x, u.y);
-                const reach = [...G.reach(st, u).keys()].map((k) => k.split(',').map(Number));
-                const best = reach.sort((a, b) => G.dist({ x: a[0], y: a[1] }, st.base) - G.dist({ x: b[0], y: b[1] }, st.base))[0];
-                if (best) G.UI.tapCell(best[0], best[1]); else G.UI.tapCell(u.x, u.y);
+        while (!G.UI.st.over && guard++ < 80) {
+            const turn0 = G.UI.st.turn;
+            const ans = doc.querySelector('#chat button[data-ans="yes"]:not(:disabled)') || doc.querySelector('#chat button[data-ans="no"]');
+            if (ans) { ans.click(); out.answered++; }
+            else {
+                const dec = doc.querySelector('#declare button:not(:disabled)');
+                if (dec && G.rand({ seed: guard }) < 0.6) { dec.click(); out.declared++; }
             }
-            const ans = w.document.querySelector('#chat button[data-ans]');
-            if (ans) ans.click();
-            const b = w.document.querySelector('#buildRow button:not(:disabled)');
-            if (b) b.click();
-            await G.UI.endTurn();
+            if (G.UI.st.declared || doc.querySelector('#hand .card.sel') === null) {
+                const want = G.UI.st.declared ? G.UI.st.declared.type : null;
+                const cards = [...doc.querySelectorAll('#hand button.card')];
+                const c = cards.find((b) => want && b.classList.contains(want)) || cards[0];
+                if (!c.classList.contains('sel')) c.click();
+            }
+            texts.add(doc.body.innerText);
+            doc.getElementById('btnPlay').click();
+            let n = 0;
+            while (G.UI.st.turn === turn0 && !G.UI.st.over && n++ < 100) await new Promise((r) => setTimeout(r, 50));
+            if (n >= 100) { out.errors.push('stuck turn ' + turn0 + ' sel=' + !!doc.querySelector('#hand .card.sel') + ' play=' + doc.getElementById('btnPlay').disabled); break; }
             out.turns++;
         }
+        for (let n = 0; n < 60 && !doc.getElementById('dlgEnd').open; n++) await new Promise((r) => setTimeout(r, 50));
         out.over = G.UI.st.over;
-        const text = w.document.body.innerText;
-        out.emoji = [...text.matchAll(/\p{Extended_Pictographic}/gu)].map((m) => m[0]);
-        out.paren = text.split('\n').filter((l) => /[（(]/.test(l));
-        out.endOpen = w.document.getElementById('dlgEnd').open;
+        texts.add(doc.body.innerText);
+        for (const t of texts) {
+            out.emoji.push(...[...t.matchAll(/\p{Extended_Pictographic}/gu)].map((m) => m[0]));
+            out.paren.push(...t.split('\n').filter((l) => /[（()）「」]/.test(l)));
+        }
+        out.paren = [...new Set(out.paren)];
+        out.endOpen = doc.getElementById('dlgEnd').open;
+        out.endStats = doc.getElementById('endStats').innerText;
         out.saved = !!w.localStorage.getItem('npccoopgame');
+        out.verMatch = [...doc.querySelectorAll('link[rel=stylesheet],script[src]')].every((e) => (e.href || e.src).includes('v=' + G.APP_VERSION));
     } catch (e) { out.errors.push(e.stack); }
     document.getElementById('r').textContent = JSON.stringify(out, null, 1);
 });

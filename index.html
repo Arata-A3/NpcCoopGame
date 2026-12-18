@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>相棒と魔物の巣</title>
-<meta name="description" content="相棒のお嬢様騎士ロゼッタと相談しながら、魔物の巣を落とす協力ターン制の戦略ゲーム。">
+<meta name="description" content="相棒のお嬢様騎士ロゼッタと声をかけ合い、札を出し合って魔物の巣を落とす協力カードゲーム。">
 <meta property="og:title" content="相棒と魔物の巣">
-<meta property="og:description" content="相棒のお嬢様騎士ロゼッタと相談しながら、魔物の巣を落とす協力ターン制の戦略ゲーム。">
+<meta property="og:description" content="相棒のお嬢様騎士ロゼッタと声をかけ合い、札を出し合って魔物の巣を落とす協力カードゲーム。">
 <meta property="og:type" content="website">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -20,61 +20,67 @@
     document.documentElement.dataset.theme = t;
 })();
 </script>
-<link rel="stylesheet" href="css/style.css?v=0.5">
+<link rel="stylesheet" href="css/style.css?v=0.6">
 </head>
 <body>
 <div id="app">
   <header id="top">
     <h1>相棒と魔物の巣</h1>
     <div id="hud">
-      <span class="chip" id="hudTurn"></span>
-      <span class="chip" id="hudFood"></span>
-      <span class="chip" id="hudGold"></span>
-      <span class="chip" id="hudWave"></span>
+      <span class="chip" id="hudHp"></span>
+      <span class="chip" id="hudStage"></span>
     </div>
     <button type="button" class="iconbtn" id="btnMenu" aria-label="メニュー"><span data-icon="menu"></span></button>
   </header>
 
   <main id="main">
-    <section id="boardWrap">
-      <div id="board">
-        <div id="cells"></div>
-        <svg id="arrows" viewBox="0 0 90 100" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <div id="marks"></div>
-        <div id="units"></div>
-        <div id="fx"></div>
+    <section id="monster">
+      <div id="monPic"></div>
+      <div class="monInfo">
+        <div class="monName"><b id="monName"></b><span id="monHpText"></span></div>
+        <div class="hpBar"><i id="monHpFill"></i></div>
+        <div id="monAct"></div>
+        <div id="monNext"></div>
       </div>
-      <div id="tip"></div>
+      <div id="monFx"></div>
     </section>
 
     <section id="side">
       <div id="allyCard">
         <div id="portrait"></div>
         <div class="allyText">
-          <div class="allyName"><span id="allyName"></span><span class="mood" id="mood"></span></div>
+          <div class="allyName"><b id="allyName"></b><span class="mood" id="mood"></span></div>
           <div class="moodBar"><div id="moodFill"></div></div>
-          <div id="intent"></div>
+          <div class="allyRow"><span id="allyPlan"></span><span id="allyHand"></span></div>
         </div>
       </div>
       <div id="chat" aria-live="polite"></div>
-      <div id="controls">
-        <div id="buildRow"></div>
-        <div class="btnRow">
-          <button type="button" class="btn" id="btnPing"><span data-icon="flag"></span>合図</button>
-          <button type="button" class="btn" id="btnTrade"><span data-icon="swap"></span>やりとり</button>
-          <button type="button" class="btn primary" id="btnEnd"><span data-icon="check"></span>行動を決定</button>
-        </div>
+    </section>
+
+    <section id="field">
+      <div class="slot" id="slotP"></div>
+      <div class="slot" id="slotA"></div>
+      <div id="fieldResult"></div>
+    </section>
+
+    <section id="mine">
+      <div id="declare">
+        <span class="label">ロゼッタに伝える</span>
+        <button type="button" class="dec atk" data-declare="atk"><span data-icon="sword"></span>攻める</button>
+        <button type="button" class="dec def" data-declare="def"><span data-icon="shield"></span>守る</button>
+        <button type="button" class="dec heal" data-declare="heal"><span data-icon="heart"></span>癒す</button>
       </div>
+      <div id="hand"></div>
+      <button type="button" class="btn primary" id="btnPlay"><span data-icon="check"></span>この札を出す</button>
+      <div id="tip"></div>
     </section>
   </main>
-  <footer id="foot"><button type="button" class="ver" id="ver">v0.5</button></footer>
+  <footer id="foot"><button type="button" class="ver" id="ver">v0.6</button></footer>
 </div>
-
-<div id="pop" hidden></div>
 
 <dialog id="dlgStart" class="dlg">
   <h2>相棒と魔物の巣</h2>
-  <p>お嬢様騎士のロゼッタと二人で、北にある魔物の巣を落とそう。20 ターンのうちに巣の体力を 0 にすれば勝ち。どちらかの城が落ちたら負け。</p>
+  <p>お嬢様騎士のロゼッタと二人で、魔物を 4 体倒して巣を落とそう。毎ターン、二人で札を 1 枚ずつ出し合う。二人の体力が 0 になったら負け。</p>
   <p id="startRecord"></p>
   <div class="dlgBtns">
     <button type="button" class="btn" id="btnHowFromStart">遊び方</button>
@@ -87,7 +93,7 @@
   <p id="endComment" class="say"></p>
   <ul id="endStats"></ul>
   <div class="dlgBtns">
-    <button type="button" class="btn" id="btnEndClose">盤面を見る</button>
+    <button type="button" class="btn" id="btnEndClose">閉じる</button>
     <button type="button" class="btn primary" id="btnAgain">もう一度</button>
   </div>
 </dialog>
@@ -112,24 +118,23 @@
 <dialog id="dlgHow" class="dlg">
   <h2>遊び方</h2>
   <ul class="how">
-    <li>自分の兵を押して、光ったマスを押すと行き先が決まる。同じ兵をもう一度押すと、その場に残る。</li>
-    <li>行き先と作る兵を決めたら「行動を決定」。ロゼッタと魔物も同時に動く。</li>
-    <li>動いたあと、届く敵がいれば自動で攻撃する。剣士と騎兵は隣、弓兵は 2 マス先まで届く。</li>
-    <li>村は食料、鉱山は金を毎ターン増やす。兵を乗せると自分のものになる。</li>
-    <li>自分に見えるのは兵と城のまわりだけ。ロゼッタには別のものが見えていて、教えてくれる。</li>
-    <li>マスを長押しするか「合図」で、ロゼッタに頼みごとができる。提案には返事をしよう。約束を守るほど、ロゼッタは君を信じる。</li>
-    <li>魔物は数ターンごとに巣から群れで出てくる。群れの合間が攻めどき。</li>
+    <li>魔物の上の印が、このターンに魔物がしてくること。攻撃・守り・力をためる、の 3 つがある。</li>
+    <li>手札から 1 枚選んで、この札を出すボタンを押す。ロゼッタも同時に 1 枚出す。</li>
+    <li>攻撃の札は魔物に傷を与える。守りの札は魔物の攻撃を減らす。癒しの札は体力を戻す。</li>
+    <li>二人で同じ種類の札を出すと連携になり、数が 2 倍になる。</li>
+    <li>ロゼッタの手札は見えない。何を出すか伝えるボタンで教えると、合わせてくれる。ロゼッタからの誘いには返事をしよう。</li>
+    <li>伝えたとおりに出すほど、ロゼッタは君を信じる。違う札を出すと、だんだん言うことを聞いてくれなくなる。</li>
   </ul>
   <div class="dlgBtns"><button type="button" class="btn primary" id="btnHowClose">閉じる</button></div>
 </dialog>
 
 <div id="toast" hidden></div>
 
-<script src="js/data.js?v=0.5"></script>
-<script src="js/rules.js?v=0.5"></script>
-<script src="js/ally.js?v=0.5"></script>
-<script src="version-history.js?v=0.5"></script>
-<script src="js/ui.js?v=0.5"></script>
+<script src="js/data.js?v=0.6"></script>
+<script src="js/rules.js?v=0.6"></script>
+<script src="js/ally.js?v=0.6"></script>
+<script src="version-history.js?v=0.6"></script>
+<script src="js/ui.js?v=0.6"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
 </script>

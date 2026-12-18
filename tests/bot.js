@@ -1,35 +1,46 @@
 'use strict';
-const U = G.UNITS;
-// 簡単なプレイヤー役のボットで何試合も回し、例外・勝率・相棒の発言を集める
-window.botTurn = function botTurn(st, style) {
-    const a = st.ally;
-    if (a.pending) G.Ally.answer(st, style.yes ? 'yes' : (G.rand(st) < 0.5 ? 'yes' : 'no'));
-    const vis = G.vision(st, 'p');
-    const mons = G.alive(st).filter((u) => u.side === 'm' && vis.has(G.k(u.x, u.y)));
-    const joint = a.promises.find((p) => p.type === 'joint' && p.status === 'active');
-    const goal = (joint && joint.turn - st.turn <= 2 && style.keep) || (style.aggro && st.turn >= 6) || (!style.aggro && st.turn >= 11) ? st.base : null;
-    const taken = new Set();
-    for (const u of G.alive(st).filter((x) => x.side === 'p')) {
-        const T = U[u.kind];
-        const inRange = mons.some((m) => G.dist(m, u) <= T.rng);
-        if ((inRange && !goal) || u.hp <= 3 && G.isCastle(st, u.x, u.y)) { st.orders[u.id] = []; taken.add(G.k(u.x, u.y)); continue; }
-        let target = G.minBy(mons.filter((m) => G.dist(m, u) <= (goal ? 1 : 4)), (m) => G.dist(m, u));
-        if (u.hp <= 3) target = st.castles.p;
-        else if (!target) target = goal || G.minBy(mons, (m) => G.dist(m, st.castles.p)) || { x: 2, y: 5 };
-        const rng = target === st.castles.p ? 0 : T.rng;
-        const blocked = new Set(mons.map((m) => G.k(m.x, m.y)));
-        const full = G.bfs(st, u, 'p', blocked, (x, y) => G.dist({ x, y }, target) <= Math.max(rng, 0) && !taken.has(G.k(x, y))) || [];
-        const reach = G.reach(st, u);
-        let path = full.slice(0, T.mv);
-        while (path.length && (!reach.has(G.k(path[path.length - 1].x, path[path.length - 1].y)) || taken.has(G.k(path[path.length - 1].x, path[path.length - 1].y)))) path.pop();
-        st.orders[u.id] = path;
-        const e = path.length ? path[path.length - 1] : u;
-        taken.add(G.k(e.x, e.y));
+// プレイヤー役のボット。相棒の言った予定を見て札を選ぶ
+// style: talk 伝えて守る / silent 何も言わない / liar 伝えて半分は破る / random でたらめに出す
+(function (G) {
+    function score(st, r) {
+        return r.dealt + (r.killed ? 8 : 0) - r.taken * 1.3 + r.healed * (st.hp <= 12 ? 1.1 : 0.6) - (r.hpAfter <= 0 ? 100 : 0);
     }
-    const r = st.res.p;
-    for (const k of ['cav', 'archer', 'sword']) {
-        if (r.food >= U[k].cost.food && r.gold >= U[k].cost.gold) { st.build.p = k; break; }
+    // 相棒の予定の種類（値は見えないので 4 とみなす）に対して一番良い札
+    function bestFor(st, allyType) {
+        const hand = st.decks.p.hand;
+        let bi = 0, bs = -Infinity;
+        hand.forEach((c, i) => { const s = score(st, G.outcome(st, c, { type: allyType, v: 4 })); if (s > bs) { bs = s; bi = i; } });
+        return bi;
     }
-    if (style.pings && st.turn === 4) G.Ally.onPing(st, 'help', 3, 6);
-    if (style.pings && st.turn === 6) G.Ally.onPing(st, 'attack', st.base.x, st.base.y);
-}
+    G.botTurn = function (st, style) {
+        const a = st.ally, hand = st.decks.p.hand;
+        if (style === 'random') return Math.floor(G.rand(st) * hand.length);
+        if (a.pending) {
+            const has = hand.some((c) => c.type === a.pending.type);
+            if (style === 'silent') { /* 返事をしない */ } else G.Ally.answer(st, has ? 'yes' : 'no');
+        }
+        let idx;
+        if (st.declared) idx = hand.findIndex((c) => c.type === st.declared.type);
+        else if (style === 'talk') {
+            // 二人の組み合わせで一番良いものを考えて、自分の札を伝える
+            let bs = -Infinity;
+            hand.forEach((c, i) => {
+                for (const t of G.TYPES) { const s = score(st, G.outcome(st, c, { type: t, v: 4 })); if (s > bs) { bs = s; idx = i; } }
+            });
+            G.Ally.onDeclare(st, hand[idx].type, false);
+        } else {
+            // 相棒が予定を言っていなければ、攻めると見込む
+            idx = bestFor(st, a.plan.open ? a.plan.type : 'atk');
+            if (style !== 'silent') {
+                G.Ally.onDeclare(st, hand[idx].type, false);
+                idx = bestFor(st, a.plan.type);
+                if (hand[idx].type !== st.declared.type) idx = hand.findIndex((c) => c.type === st.declared.type);
+            }
+        }
+        if (style === 'liar' && st.declared && G.rand(st) < 0.5) {
+            const other = hand.findIndex((c) => c.type !== st.declared.type);
+            if (other >= 0) idx = other;
+        }
+        return idx;
+    };
+})(window.G);
